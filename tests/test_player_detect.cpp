@@ -22,9 +22,11 @@ TEST_CASE("the player is the car following a partly pressed trigger") {
         CHECK_MESSAGE(!f.observe(0x2000, 1.0f, t, false, i), "an AI car at full throttle");
     }
     CHECK(player);
-    // The throttle stops following: no longer.
+    // The throttle stops following for a moment: still the player while the
+    // gearbox keeps updating. Dropping it here is what let traffic cars hop in.
     for (std::uint64_t i = 0; i < 20; ++i) player = f.observe(0x1000, 0.9f, 0.4f, false, 200 + i);
-    CHECK_FALSE(player);
+    CHECK(player);
+    CHECK(f.player() == 0x1000);
 }
 
 // ---- Manual-6: floored_and_released_find_the_player_and_a_red_light_keeps_it
@@ -85,6 +87,32 @@ TEST_CASE("more gearboxes than slots: the oldest strangers make room, the player
         f.observe(0x1000, 0.5f, 0.5f, false, t);
     }
     CHECK(f.player() == 0x1000);
+}
+
+TEST_CASE("idle traffic cannot steal the player while the real car still updates") {
+    PlayerDetect f;
+    const std::uint64_t me = 0x1000, traffic = 0x2000, other = 0x3000;
+    for (std::uint64_t i = 0; i < kNeeded; ++i) f.observe(me, 0.5f, 0.5f, false, i);
+    REQUIRE(f.player() == me);
+    // Released trigger: every idle car's throttle matches. They must not hop in.
+    for (std::uint64_t t = 100; t < 400; ++t) {
+        CHECK(f.observe(me, 0.0f, 0.0f, false, t));
+        CHECK_FALSE(f.observe(traffic, 0.0f, 0.0f, false, t));
+        CHECK_FALSE(f.observe(other, 0.0f, 0.0f, false, t));
+        CHECK(f.player() == me);
+    }
+}
+
+TEST_CASE("reset lets the next car be found after the player gets out") {
+    PlayerDetect f;
+    for (std::uint64_t i = 0; i < kNeeded; ++i) f.observe(0x1000, 0.5f, 0.5f, false, i);
+    REQUIRE(f.player() == 0x1000);
+    f.reset();
+    CHECK(f.player() == 0);
+    bool found = false;
+    for (std::uint64_t i = 0; i < kNeeded; ++i) found = f.observe(0x2000, 0.4f, 0.4f, false, 100 + i);
+    CHECK(found);
+    CHECK(f.player() == 0x2000);
 }
 
 TEST_CASE("the throttle may be cut while shifting or at the limiter") {

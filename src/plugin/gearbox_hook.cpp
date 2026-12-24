@@ -77,6 +77,12 @@ void note_thread() {
     }
 }
 
+void reset_detect() {
+    if (g_detect_busy.test_and_set(std::memory_order_acquire)) return;
+    g_detect.reset();
+    g_detect_busy.clear(std::memory_order_release);
+}
+
 bool observe(std::uintptr_t key, float throttle, float rt, bool cut, std::uint64_t now) {
     if (g_detect_busy.test_and_set(std::memory_order_acquire)) return shared().player.load(kRelaxed) == key;
     const bool player = g_detect.observe(key, throttle, rt, cut, now);
@@ -121,22 +127,36 @@ void detour(void* gearbox, float throttle, float idle, float top, float speed, s
     SharedState& s = shared();
     const std::uint64_t now = now_ms();
 
+    if (s.vehicle() == InVehicle::No) {
+        reset_detect();
+        if (s.player.load(kRelaxed) != 0) s.player.store(0, kRelaxed);
+    }
+
     const bool player = observe(key, throttle, s.rt.load(), throttle_may_be_cut(b, e), now);
     if (player) {
-        if (s.player.load(kRelaxed) != key) s.new_player(key);
-        s.player_seen_ms.store(now, kRelaxed);
-        g_reading.engaged.store(b.engaged, kRelaxed);
-        g_reading.wanted.store(b.wanted, kRelaxed);
-        g_reading.count.store(b.count, kRelaxed);
-        g_reading.highest.store(b.highest, kRelaxed);
-        g_reading.lowest.store(b.lowest, kRelaxed);
-        g_reading.drive.store(field<std::int32_t>(gearbox, gb::kDriveState), kRelaxed);
-        g_reading.throttle.store(throttle);
-        g_reading.top.store(top);
-        g_reading.speed.store(speed);
-        s.gear.store(driver_gear(b), kRelaxed);
-        s.rpm.store(speed * kRadPerSecToRpm);
-        s.top_rpm.store(top * kRadPerSecToRpm);
+        const std::uint64_t current = s.player.load(kRelaxed);
+        // A different gearbox may become the player only when the current one
+        // has gone quiet. A wrong pick must not clear the real car.
+        if (current != key) {
+            const std::uint64_t seen = s.player_seen_ms.load(kRelaxed);
+            const bool current_fresh = current != 0 && now >= seen && now - seen < kPlayerFreshMs;
+            if (!current_fresh) s.new_player(key);
+        }
+        if (s.player.load(kRelaxed) == key) {
+            s.player_seen_ms.store(now, kRelaxed);
+            g_reading.engaged.store(b.engaged, kRelaxed);
+            g_reading.wanted.store(b.wanted, kRelaxed);
+            g_reading.count.store(b.count, kRelaxed);
+            g_reading.highest.store(b.highest, kRelaxed);
+            g_reading.lowest.store(b.lowest, kRelaxed);
+            g_reading.drive.store(field<std::int32_t>(gearbox, gb::kDriveState), kRelaxed);
+            g_reading.throttle.store(throttle);
+            g_reading.top.store(top);
+            g_reading.speed.store(speed);
+            s.gear.store(driver_gear(b), kRelaxed);
+            s.rpm.store(speed * kRadPerSecToRpm);
+            s.top_rpm.store(top * kRadPerSecToRpm);
+        }
     }
 
     const bool act = player && s.player.load(kRelaxed) == key && s.input_ready.load(kRelaxed) &&

@@ -54,7 +54,9 @@ bool PlayerDetect::observe(std::uint64_t gearbox, float throttle, float rt, bool
         c->score = c->score > cost ? c->score - cost : 0;
     }
     const std::uint32_t score = c->score;
-    if (player_ == gearbox && score < kNeeded / 2) player_ = 0;
+    // Keep the player while its gearbox is still updating. A score dip (a shift,
+    // a coast, a missed trigger sample) must not hand the slot to a traffic car
+    // whose idle throttle happens to match a released trigger.
     if (player_ == 0 && score >= kNeeded) {
         std::uint32_t best = 0;
         for (const auto& k : candidates_) {
@@ -63,6 +65,11 @@ bool PlayerDetect::observe(std::uint64_t gearbox, float throttle, float rt, bool
         if (score >= best) player_ = gearbox;
     }
     return player_ == gearbox;
+}
+
+void PlayerDetect::reset() {
+    candidates_ = {};
+    player_ = 0;
 }
 
 bool throttle_may_be_cut(const GearboxView& b, const EngineReading& e) {

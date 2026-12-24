@@ -4,9 +4,11 @@
 // Each gearbox update is evidence: a partly pressed trigger the throttle
 // follows is strong (+3), a full or released one it agrees with weak (+1:
 // parked cars agree with a released trigger, cars on the gas with a full one),
-// any disagreement costs kNeeded (the player only 4). The player keeps its
-// place until its own evidence fails, so a moment where every car looks alike
-// (a red light) changes nothing. Fixed storage: no allocation on the physics
+// any disagreement costs kNeeded (the player only 4). Once a player is found,
+// it keeps its place while its gearbox is still updating, so idle traffic
+// whose throttle matches a released trigger cannot hop in. The player is
+// dropped when that gearbox goes quiet, or when reset() is called after the
+// game says the player is out. Fixed storage: no allocation on the physics
 // thread. Not thread-safe; the caller decides how updates reach it.
 #pragma once
 
@@ -30,6 +32,10 @@ public:
     bool observe(std::uint64_t gearbox, float throttle, float rt, bool cut, std::uint64_t now_ms);
 
     std::uint64_t player() const { return player_; }
+
+    // Drop every candidate. Used when the game says the player is out of a vehicle,
+    // so the next car can be found without waiting for the old one to go quiet.
+    void reset();
 
 private:
     struct Candidate {
