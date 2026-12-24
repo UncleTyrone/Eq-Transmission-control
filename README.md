@@ -2,6 +2,37 @@
 
 # Manual Transmission (VISE plugin)
 
+This tree is a local fork of Eq Transmission Control. It keeps the live Xbox
+layout (**Y** shift up, **X** shift down, **RB** clutch, **DOWN** hands-off,
+**B** gauge) and fixes the shift leaks that made Y exit the vehicle.
+
+## Xbox shift hide (this fork)
+
+On the Xbox land-vehicle layout, **Y is Exit Vehicle**, including hold and
+double-tap. **X** is melee / door. The old 250 ms hold passthrough gave Y back
+to the game, which exits the car.
+
+**Choice:** while the player is seated, Y and X stay the plugin's until
+release, in manual and in automatic. A short tap upshifts or downshifts. A
+hold does not pass through and does not exit. A deliberate exit uses a
+separate control: hold **DOWN** (hands-off), then press **Y**. Y+X together
+still toggle manual/auto. L3+R3 is unused.
+
+Y and X are also hidden while seated if `driving` drops (probe miss, gearbox
+gap, detector hop). The player-car detector keeps the current car while that
+gearbox is still updating, so traffic gearboxes cannot hop in and clear the
+held gear. With two SDL controllers, the pad that is actually used owns the
+filter; the other pad cannot steal it, and its Y is still hidden while seated
+so it cannot exit the car. A busy second reader never gets a stale answer
+that still has Y or X set.
+
+Leaving a vehicle and getting back in starts manual in **1st**. The car does
+not keep 5th from the last drive: reverse only works in first, so a parked
+re-entry has to be first.
+
+This fork's `config/ManualTransmission.ini` is the test copy (`log = true`).
+Do not install it over the running game unless asked.
+
 **[⬇ Download the latest release](https://github.com/MonolithBI/Eq-Transmission-control/releases/latest)**
 (`ManualTransmission.asi` + `ManualTransmission.ini`; see [Install](#install))
 
