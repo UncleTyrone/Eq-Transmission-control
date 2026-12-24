@@ -2,37 +2,6 @@
 
 # Manual Transmission (VISE plugin)
 
-This tree is a local fork of Eq Transmission Control. It keeps the live Xbox
-layout (**Y** shift up, **X** shift down, **RB** clutch, **DOWN** hands-off,
-**B** gauge) and fixes the shift leaks that made Y exit the vehicle.
-
-## Xbox shift hide (this fork)
-
-On the Xbox land-vehicle layout, **Y is Exit Vehicle**, including hold and
-double-tap. **X** is melee / door. The old 250 ms hold passthrough gave Y back
-to the game, which exits the car.
-
-**Choice:** while the player is seated, Y and X stay the plugin's until
-release, in manual and in automatic. A short tap upshifts or downshifts. A
-hold does not pass through and does not exit. A deliberate exit uses a
-separate control: hold **DOWN** (hands-off), then press **Y**. Y+X together
-still toggle manual/auto. L3+R3 is unused.
-
-Y and X are also hidden while seated if `driving` drops (probe miss, gearbox
-gap, detector hop). The player-car detector keeps the current car while that
-gearbox is still updating, so traffic gearboxes cannot hop in and clear the
-held gear. With two SDL controllers, the pad that is actually used owns the
-filter; the other pad cannot steal it, and its Y is still hidden while seated
-so it cannot exit the car. A busy second reader never gets a stale answer
-that still has Y or X set.
-
-Leaving a vehicle and getting back in starts manual in **1st**. The car does
-not keep 5th from the last drive: reverse only works in first, so a parked
-re-entry has to be first.
-
-This fork's `config/ManualTransmission.ini` is the test copy (`log = true`).
-Do not install it over the running game unless asked.
-
 **[⬇ Download the latest release](https://github.com/MonolithBI/Eq-Transmission-control/releases/latest)**
 (`ManualTransmission.asi` + `ManualTransmission.ini`; see [Install](#install))
 
@@ -66,11 +35,12 @@ With `input = gamepad` they are on the controller instead:
 
 | Button (controller, in a car) | Does |
 |---|---|
-| **X + B together** | Switch manual ⇄ automatic |
-| **X (tap)** / **B (tap)** | Shift up / down (manual) |
-| **LB (hold)** | Clutch (manual) |
-| X / B (hold) | The game's own action, as normal |
+| **Y + X together** | Switch manual ⇄ automatic |
+| **Y (tap)** / **X (tap)** | Shift up / down (manual) |
+| **RB (hold)** | Clutch (manual) |
+| Y / X (hold) | Stays the plugin's until release; does not exit the vehicle |
 | **Hold DPAD DOWN** | Every button is the game's again (the game's map and camera view) |
+| **Hold DPAD DOWN, press Y** | Exit the vehicle |
 | **Hold DPAD DOWN, press B** | Hide or show the gauge; a "CAR GAUGE" row shows in that view |
 
 Every key and button can be changed in the ini. I did my best to get hot reloading to work, as a result you should be able
@@ -102,7 +72,7 @@ It should show only while you drive, and you can toggle it.
    [latest release](https://github.com/MonolithBI/Eq-Transmission-control/releases/latest).
 2. Drag both files into VISE's `plugins\` folder, next to your runner (for VODKA: the folder holding `vodka.exe`).
 3. Open `ManualTransmission.ini` and set any options you want (keys, buttons, kmh/mph, ...). Each one is explained there.
-4. Start the game, get in a car and press **=** (or **X + B** with `input = gamepad`) to switch to manual.
+4. Start the game, get in a car and press **=** (or **Y + X** with `input = gamepad`) to switch to manual.
 
 On VODKA you can turn the plugin on and off in **Mods → VISE**.
 
