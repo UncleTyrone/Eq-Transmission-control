@@ -79,6 +79,18 @@ TEST_CASE("a new player car starts from its own gear") {
     CHECK(s.players_found == 1u);
 }
 
+TEST_CASE("leaving the car forgets fifth gear so the next entry can start in first") {
+    SharedState s;
+    s.player = 0x1000;
+    s.held = 5;
+    s.pending = 1;
+    s.left_vehicle();
+    CHECK(s.player == 0u);
+    CHECK(s.held == -1);
+    CHECK(s.pending == 0);
+    CHECK(s.restart_in_first);
+}
+
 TEST_CASE("AtomicFloat round-trips") {
     AtomicFloat f;
     f.store(0.42f);

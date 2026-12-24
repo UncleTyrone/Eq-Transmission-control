@@ -99,6 +99,7 @@ struct SharedState {
     std::atomic<std::uint64_t> player{0};          // the player's gearbox (its address), 0 = none
     std::atomic<std::uint64_t> player_seen_ms{0};  // when it was last updated
     std::atomic<std::int32_t> held{-1};            // gear index held in manual, -1 = none yet
+    std::atomic<bool> restart_in_first{false};     // left the car: next manual hold starts in first
     std::atomic<std::int32_t> gear{0};             // the player's driver gear (-1 R, 0 N, 1..), for the HUD
     AtomicFloat rpm;                               // the player's engine speed, rpm, for the HUD
     AtomicFloat top_rpm;                           // the player's limiter (top speed), rpm, for the HUD
@@ -134,6 +135,14 @@ struct SharedState {
         held.store(-1, std::memory_order_relaxed);
         pending.store(0, std::memory_order_relaxed);
         players_found.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    // Confirmed out of the car: forget the held gear so the next entry is first.
+    void left_vehicle() {
+        player.store(0, std::memory_order_relaxed);
+        held.store(-1, std::memory_order_relaxed);
+        pending.store(0, std::memory_order_relaxed);
+        restart_in_first.store(true, std::memory_order_relaxed);
     }
 };
 

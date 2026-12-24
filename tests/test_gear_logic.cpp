@@ -139,6 +139,19 @@ TEST_CASE("a road car's gearbox is sane; nonsense is not") {
     CHECK_FALSE(is_sane(b));
 }
 
+TEST_CASE("getting back in starts in first, not the gear the car was left in") {
+    const auto b = gearbox();
+    auto free = [](std::int32_t) -> std::optional<float> { return 0.5f; };
+    auto parked = b;
+    parked.engaged = 5;  // left in 5th
+    // Unknown held would keep 5th: reverse would not work.
+    CHECK(decide(parked, -1, 0, kLimit, free) == GearChoice{5, 0});
+    CHECK(held_on_reentry(-1, parked.first, true) == parked.first);
+    CHECK(decide(parked, held_on_reentry(-1, parked.first, true), 0, kLimit, free) == GearChoice{1, 0});
+    CHECK(limits_for(parked, 1) == GearLimits{1, 0});  // reverse reachable in first
+    CHECK(held_on_reentry(5, parked.first, false) == 5);
+}
+
 TEST_CASE("the driver's gear: R, N, then 1..") {
     auto b = gearbox();
     b.engaged = 0;

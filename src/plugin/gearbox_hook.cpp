@@ -129,7 +129,7 @@ void detour(void* gearbox, float throttle, float idle, float top, float speed, s
 
     if (s.vehicle() == InVehicle::No) {
         reset_detect();
-        if (s.player.load(kRelaxed) != 0) s.player.store(0, kRelaxed);
+        s.left_vehicle();
     }
 
     const bool player = observe(key, throttle, s.rt.load(), throttle_may_be_cut(b, e), now);
@@ -171,7 +171,9 @@ void detour(void* gearbox, float throttle, float idle, float top, float speed, s
     std::array<float, kMaxGears> ratios{};
     std::copy_n(table, b.count, ratios.begin());
     const std::int32_t pending = s.pending.exchange(0, kRelaxed);
-    const GearChoice c = decide(b, s.held.load(kRelaxed), pending, config().over_rev_limit,
+    const bool restart = s.restart_in_first.exchange(false, kRelaxed);
+    const std::int32_t held = held_on_reentry(s.held.load(kRelaxed), b.first, restart);
+    const GearChoice c = decide(b, held, pending, config().over_rev_limit,
                                 std::span<const float>(ratios.data(), static_cast<std::size_t>(b.count)), e);
     if (c.refused > 0) s.refused.fetch_add(static_cast<std::uint32_t>(c.refused), kRelaxed);
     s.held.store(c.gear, kRelaxed);
