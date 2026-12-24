@@ -139,7 +139,7 @@ void detour(void* gearbox, float throttle, float idle, float top, float speed, s
         // has gone quiet. A wrong pick must not clear the real car.
         if (current != key) {
             const std::uint64_t seen = s.player_seen_ms.load(kRelaxed);
-            const bool current_fresh = current != 0 && now >= seen && now - seen < kPlayerFreshMs;
+            const bool current_fresh = current != 0 && now >= seen && now - seen < kPlayerSeatedFreshMs;
             if (!current_fresh) s.new_player(key);
         }
         if (s.player.load(kRelaxed) == key) {

@@ -20,15 +20,31 @@ inline InVehicle in_vehicle_from(bool sitting, bool on_foot) {
     return sitting && !on_foot ? InVehicle::Yes : InVehicle::No;
 }
 
-// A player gearbox not updated for this long no longer counts as driving.
+// A player gearbox not updated for this long no longer counts as driving
+// when the probe has no seated answer.
 inline constexpr std::uint64_t kPlayerFreshMs = 300;
+
+// While the game says the player is seated, a longer gap still counts: a
+// hitch or a missed gearbox step must not hide the gauge or pass Y through.
+inline constexpr std::uint64_t kPlayerSeatedFreshMs = 2000;
+
+// A probe "out" this soon after a seated answer is treated as a miss.
+inline constexpr std::uint64_t kSeatHoldMs = 500;
+
+// Hold a seated answer across a brief probe miss (natives failing, a single
+// tick that reads getting-in/out).
+inline InVehicle sticky_vehicle(InVehicle raw, std::uint64_t last_yes_ms, std::uint64_t now_ms) {
+    if (raw == InVehicle::Yes) return InVehicle::Yes;
+    if (last_yes_ms != 0 && now_ms >= last_yes_ms && now_ms - last_yes_ms < kSeatHoldMs) return InVehicle::Yes;
+    return raw;
+}
 
 // Whether the player drives a car with a gearbox right now: the game does
 // not say they're out of a vehicle, and their gearbox was found and updated
 // recently. (Manual-6's driving().)
 inline bool is_driving(InVehicle in, std::uint64_t player, std::uint64_t player_seen_ms, std::uint64_t now_ms) {
-    return in != InVehicle::No && player != 0 && now_ms >= player_seen_ms &&
-           now_ms - player_seen_ms < kPlayerFreshMs;
+    const std::uint64_t fresh = in == InVehicle::Yes ? kPlayerSeatedFreshMs : kPlayerFreshMs;
+    return in != InVehicle::No && player != 0 && now_ms >= player_seen_ms && now_ms - player_seen_ms < fresh;
 }
 
 // Whether the gauge shows: while driving, and not while the game shows a

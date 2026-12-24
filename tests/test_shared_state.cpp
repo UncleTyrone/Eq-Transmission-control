@@ -23,9 +23,23 @@ TEST_CASE("driving needs a recent player gearbox and no 'on foot' from the game"
     CHECK(is_driving(InVehicle::Unknown, 0x1000, 1000, 1100));  // no probe: throttle-only, as Manual-6
     CHECK_FALSE(is_driving(InVehicle::No, 0x1000, 1000, 1100));
     CHECK_FALSE(is_driving(InVehicle::Yes, 0, 1000, 1100));
-    CHECK_FALSE(is_driving(InVehicle::Yes, 0x1000, 1000, 1000 + kPlayerFreshMs));
-    CHECK(is_driving(InVehicle::Yes, 0x1000, 1000, 1000 + kPlayerFreshMs - 1));
+    CHECK(is_driving(InVehicle::Yes, 0x1000, 1000, 1000 + kPlayerFreshMs));  // seated: a short gap still counts
+    CHECK_FALSE(is_driving(InVehicle::Yes, 0x1000, 1000, 1000 + kPlayerSeatedFreshMs));
+    CHECK(is_driving(InVehicle::Yes, 0x1000, 1000, 1000 + kPlayerSeatedFreshMs - 1));
+    CHECK_FALSE(is_driving(InVehicle::Unknown, 0x1000, 1000, 1000 + kPlayerFreshMs));
     CHECK_FALSE(is_driving(InVehicle::Yes, 0x1000, 1200, 1100));  // seen "later" than now: not trusted
+}
+
+TEST_CASE("a brief probe miss stays seated") {
+    CHECK(sticky_vehicle(InVehicle::Yes, 0, 1000) == InVehicle::Yes);
+    CHECK(sticky_vehicle(InVehicle::No, 1000, 1000 + kSeatHoldMs - 1) == InVehicle::Yes);
+    CHECK(sticky_vehicle(InVehicle::Unknown, 1000, 1100) == InVehicle::Yes);
+    CHECK(sticky_vehicle(InVehicle::No, 1000, 1000 + kSeatHoldMs) == InVehicle::No);
+    CHECK(sticky_vehicle(InVehicle::No, 0, 1000) == InVehicle::No);
+}
+
+TEST_CASE("seated but driving false still counts as in a car") {
+    CHECK(is_in_car(InVehicle::Yes, false));
 }
 
 TEST_CASE("in a car for the clutch: the game's word, else driving") {

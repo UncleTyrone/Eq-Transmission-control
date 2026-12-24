@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "core/game_facts.hpp"
+#include "core/shared_state.hpp"
 #include "plugin/host_log.hpp"
 #include "plugin/plugin_state.hpp"
 #include "plugin/vise_util.hpp"
@@ -19,6 +20,7 @@ vise_handle_t g_tick{};
 bool g_natives_live = false;
 InVehicle g_last = InVehicle::Unknown;
 bool g_last_hidden = false;
+std::uint64_t g_last_yes_ms = 0;
 
 bool call(std::uint64_t hash, vise_native_ctx_v1& c) { return call_native(g_host, hash, c); }
 
@@ -95,7 +97,10 @@ void VISE_CALL tick(void* /*user*/, double /*dt*/) {
         if (config().log) MT_INFO("screen hidden (loading or faded out): %s", hidden ? "yes" : "no");
         g_last_hidden = hidden;
     }
-    const InVehicle now = probe();
+    const InVehicle raw = probe();
+    const std::uint64_t now_ms_tick = now_ms();
+    if (raw == InVehicle::Yes) g_last_yes_ms = now_ms_tick;
+    const InVehicle now = sticky_vehicle(raw, g_last_yes_ms, now_ms_tick);
     shared().in_vehicle.store(static_cast<std::int8_t>(now), std::memory_order_relaxed);
     if (now != g_last) {
         if (config().log)
@@ -115,6 +120,7 @@ void vehicle_probe_install(const vise_host_api_v1* host) {
     g_host = host;
     g_natives_live = false;
     g_last = InVehicle::Unknown;
+    g_last_yes_ms = 0;
     if (const vise_status_t st = host->register_tick(host->ctx, &tick, nullptr, &g_tick); st != VISE_OK) {
         MT_WARN("vehicle probe: register_tick failed (%s); finding the car from the throttle alone",
                 vise_status_name(st));
