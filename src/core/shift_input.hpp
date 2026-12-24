@@ -1,10 +1,12 @@
 // Pad readings → shift events, and the buttons the game may still see.
 // Ported from Manual-6's mod.rs (step, filter_pad) by jackonick, GPL-3.0-or-later.
 //
-// While the player drives: a tap of a shift button shifts (manual) or is given
-// to the game a moment later (automatic); a hold gives the game its button;
-// both shift buttons pressed together switch manual/auto and stay hidden. The
-// clutch button belongs to the clutch in manual while in a car. On foot, and
+// While the player sits in a car: Y and X (the shift buttons) never reach the
+// game. A tap or a hold shifts on release in manual; both shift buttons pressed
+// together switch manual/auto and stay hidden. A hold is not given to the game,
+// because on the Xbox land-vehicle layout Y is Exit Vehicle (hold and
+// double-tap). To exit, hold the hands-off button (DPAD DOWN) and then press Y.
+// The clutch button belongs to the clutch in manual while in a car. On foot, and
 // while the hands-off button is held (the game's hold-DPAD-DOWN map and camera
 // view, where X and B have jobs of their own), everything passes untouched; a
 // button still held when hands-off is let go stays the game's until released.
@@ -21,9 +23,9 @@
 namespace mt {
 
 namespace shift_timing {
-inline constexpr std::uint64_t kTapMs = 250;       // shorter is a shift, longer the game gets the button
+inline constexpr std::uint64_t kTapMs = 250;       // unused for passthrough: a hold stays the plugin's until release
 inline constexpr std::uint64_t kTogetherMs = 150;  // both shift buttons this close: the switch
-inline constexpr std::uint64_t kPulseMs = 60;      // how long a held-back tap is given to the game in automatic
+inline constexpr std::uint64_t kPulseMs = 60;      // unused while seated: a tap is never given back to the game
 inline constexpr std::uint64_t kViewOpenMs = 300;  // hands-off held this long: the game's blur is full and its
                                                    // buttons show (timed in game), so ours does too
 }  // namespace shift_timing
@@ -65,14 +67,14 @@ private:
     enum class Key : std::uint8_t {
         Up,
         Deciding,  // just pressed: held back while it may still become the switch
-        Shift,     // manual: held back; a tap shifts, a hold gives the game its button
+        Shift,     // held back until release; a hold is not given to the game
         Passed,    // the game has it
         Switch,    // part of the switch: held back until let go
     };
     struct KeyState {
         Key key = Key::Up;
         std::uint64_t since = 0;        // press time, for Deciding and Shift
-        std::uint64_t pulse_until = 0;  // automatic: give the game the tap until then (0 = none)
+        std::uint64_t pulse_until = 0;  // unused while seated
     };
 
     ShiftKeys keys_;
@@ -82,5 +84,10 @@ private:
     bool gauge_was_down_ = false;  // the gauge button, last reading
     bool gauge_ours_ = false;      // its press showed/hid the gauge: hidden from the game until let go
 };
+
+// Hide shift-up and shift-down from a stale or concurrent answer while seated.
+inline std::uint32_t hide_shift_buttons(std::uint32_t buttons, std::uint32_t up, std::uint32_t down, bool hide) {
+    return hide ? (buttons & ~(up | down)) : buttons;
+}
 
 }  // namespace mt

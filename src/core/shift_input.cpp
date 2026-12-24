@@ -10,8 +10,11 @@ ShiftOutput ShiftInput::update(std::uint32_t buttons, std::uint64_t now, const S
     const std::array<std::uint32_t, 2> masks = {keys_.up, keys_.down};
 
     const bool hands_off = keys_.hands_off != 0 && (buttons & keys_.hands_off) != 0;
+    // Seated is enough: a probe miss or a lost gearbox must not give Y/X back,
+    // because Y is Exit Vehicle on the Xbox land layout.
+    const bool capture = ctx.in_car && !hands_off;
 
-    if (!ctx.driving || hands_off) {
+    if (!capture) {
         for (std::size_t i = 0; i < 2; ++i) {
             state_[i] = {(buttons & masks[i]) ? Key::Passed : Key::Up, 0, 0};
         }
@@ -34,24 +37,16 @@ ShiftOutput ShiftInput::update(std::uint32_t buttons, std::uint64_t now, const S
             auto& s = state_[i];
             if (down) {
                 if (s.key == Key::Deciding && now - s.since >= kTogetherMs) {
-                    s.key = ctx.manual ? Key::Shift : Key::Passed;
-                } else if (s.key == Key::Shift && now - s.since >= kTapMs) {
-                    s.key = Key::Passed;
+                    s.key = Key::Shift;
                 }
+                // A hold stays Shift: never Passed while seated.
             } else {
-                if (s.key == Key::Deciding) {
+                if (s.key == Key::Deciding || s.key == Key::Shift) {
                     if (ctx.manual) out.shift += dir;
-                    else s.pulse_until = now + kPulseMs;
-                } else if (s.key == Key::Shift && now - s.since < kTapMs) {
-                    out.shift += dir;
                 }
                 s.key = Key::Up;
             }
             if (down && s.key != Key::Passed) out.buttons &= ~masks[i];
-            if (s.pulse_until != 0) {
-                if (now < s.pulse_until) out.buttons |= masks[i];
-                else s.pulse_until = 0;
-            }
         }
     }
 
