@@ -80,6 +80,7 @@ add_library(mt_core STATIC
     src/core/hud.cpp
     src/core/keyboard.cpp
     src/core/pad.cpp
+    src/core/pad_select.cpp
     src/core/player_detect.cpp
     src/core/shift_input.cpp)
 target_include_directories(mt_core PUBLIC src)
@@ -135,6 +136,7 @@ if(MT_BUILD_TESTS)
         tests/test_hud.cpp
         tests/test_keyboard.cpp
         tests/test_pad.cpp
+        tests/test_pad_select.cpp
         tests/test_player_detect.cpp
         tests/test_shared_state.cpp
         tests/test_shift_input.cpp)

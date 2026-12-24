@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "core/pad.hpp"
+#include "core/pad_select.hpp"
 #include "core/shift_input.hpp"
 
 using namespace mt;
@@ -285,4 +286,11 @@ TEST_CASE("input = keyboard: the view shows the prompt, and every pad button sta
     CHECK(o.buttons == (kDown | kB));
     CHECK(s.update(kLB | kB | kX, kOpen + 40, kInCarGauge).buttons == (kLB | kB | kX));
     CHECK_FALSE(s.update(kDown, 5000 + kOpen, ShiftContext{true, false, true, true}).gauge_prompt);  // on foot
+}
+
+TEST_CASE("busy-reader path never returns a stale answer that still has Y set") {
+    const std::uint32_t stale = kY | kA;
+    CHECK(busy_reader_buttons(stale, kY, kX, true) == kA);
+    CHECK(hide_shift_buttons(stale, kY, kX, true) == kA);
+    CHECK(busy_reader_buttons(stale, kY, kX, false) == stale);
 }
