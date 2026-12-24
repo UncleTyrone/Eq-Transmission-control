@@ -18,7 +18,15 @@ try {
         & ctest --preset $preset
         if ($LASTEXITCODE -ne 0) { throw 'tests failed' }
     }
-    Write-Host "`nBuilt: $(Join-Path (Get-BuildDir $Config) "$PluginName.asi")" -ForegroundColor Green
+    $built = Join-Path (Get-BuildDir $Config) "$PluginName.asi"
+    $out = Join-Path (Split-Path -Parent (Split-Path -Parent $ProjectRoot)) "builds\eq-transmission-control"
+    New-Item -ItemType Directory -Force $out | Out-Null
+    Copy-Item $built $out -Force
+    Copy-Item (Join-Path $ProjectRoot "config\$PluginName.ini") $out -Force
+    $pdb = Join-Path (Get-BuildDir $Config) "$PluginName.pdb"
+    if (Test-Path $pdb) { Copy-Item $pdb $out -Force }
+    Write-Host "`nBuilt: $built" -ForegroundColor Green
+    Write-Host "Output: $out" -ForegroundColor Green
 } finally {
     Pop-Location
 }

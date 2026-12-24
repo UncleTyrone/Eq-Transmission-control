@@ -86,7 +86,7 @@ at configure time.
 
 ```powershell
 .\tools\doctor.ps1      # check tools, find runners and VISE
-.\tools\build.ps1       # configure, build, run the unit tests
+.\tools\build.ps1       # configure, build, run the unit tests, copy to ..\..\builds\eq-transmission-control
 .\tools\deploy.ps1      # copy the plugin into your runner's VISE plugins folder
 .\tools\package.ps1     # build a release zip into dist\
 ```
