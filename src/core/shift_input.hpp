@@ -1,15 +1,18 @@
 // Pad readings → shift events, and the buttons the game may still see.
 // Ported from Manual-6's mod.rs (step, filter_pad) by jackonick, GPL-3.0-or-later.
 //
-// While the player sits in a car: Y and X (the shift buttons) never reach the
-// game. A tap or a hold shifts on release in manual; both shift buttons pressed
-// together switch manual/auto and stay hidden. A hold is not given to the game,
-// because on the Xbox land-vehicle layout Y is Exit Vehicle (hold and
-// double-tap). To exit, hold the hands-off button (DPAD DOWN) and then press Y.
-// The clutch button belongs to the clutch in manual while in a car. On foot, and
+// While the player sits in a car: a tap of a shift button shifts (manual) or is
+// given to the game a moment later (automatic); a hold gives the game its
+// button so in-car prompts can be held. Both shift buttons pressed together
+// switch manual/auto and stay hidden. Exit stays locked by the plugin while
+// seated (Y is Exit Vehicle); to exit, hold the hands-off button (DPAD DOWN)
+// and then press Y. Until that exit lock is on, a hold stays hidden so Y
+// cannot leave the car. The clutch button belongs to the clutch in manual
+// while in a car. On foot, and
 // while the hands-off button is held (the game's hold-DPAD-DOWN map and camera
 // view, where X and B have jobs of their own), everything passes untouched; a
-// button still held when hands-off is let go stays the game's until released.
+// button still held when hands-off is let go is hidden again until released,
+// and does not shift.
 // The exception there: in a car, once hands-off has been held long enough for
 // the game's view to open (its blur, kViewOpenMs), the gauge button's prompt
 // shows and pressing that button shows/hides the gauge; the game doesn't get
@@ -23,9 +26,9 @@
 namespace mt {
 
 namespace shift_timing {
-inline constexpr std::uint64_t kTapMs = 250;       // unused for passthrough: a hold stays the plugin's until release
+inline constexpr std::uint64_t kTapMs = 250;       // shorter is a shift, longer the game gets the button
 inline constexpr std::uint64_t kTogetherMs = 150;  // both shift buttons this close: the switch
-inline constexpr std::uint64_t kPulseMs = 60;      // unused while seated: a tap is never given back to the game
+inline constexpr std::uint64_t kPulseMs = 60;      // how long a held-back tap is given to the game in automatic
 inline constexpr std::uint64_t kViewOpenMs = 300;  // hands-off held this long: the game's blur is full and its
                                                    // buttons show (timed in game), so ours does too
 }  // namespace shift_timing
@@ -45,6 +48,7 @@ struct ShiftContext {
     bool in_car = false;   // the player sits in a vehicle (the game's word if known, else `driving`)
     bool manual = false;   // manual mode on, before this reading's switch is applied
     bool gauge = false;    // there is a gauge to show/hide
+    bool holds_pass = false;  // exit is locked this frame: a hold may reach the game
 };
 
 struct ShiftOutput {
@@ -67,14 +71,15 @@ private:
     enum class Key : std::uint8_t {
         Up,
         Deciding,  // just pressed: held back while it may still become the switch
-        Shift,     // held back until release; a hold is not given to the game
+        Shift,     // manual: held back; a tap shifts, a hold gives the game its button
         Passed,    // the game has it
         Switch,    // part of the switch: held back until let go
+        HeldOver,  // still held when the car took the buttons back: hidden, no shift
     };
     struct KeyState {
         Key key = Key::Up;
         std::uint64_t since = 0;        // press time, for Deciding and Shift
-        std::uint64_t pulse_until = 0;  // unused while seated
+        std::uint64_t pulse_until = 0;  // automatic: give the game the tap until then (0 = none)
     };
 
     ShiftKeys keys_;
@@ -83,6 +88,7 @@ private:
     bool hands_off_was_down_ = false;
     bool gauge_was_down_ = false;  // the gauge button, last reading
     bool gauge_ours_ = false;      // its press showed/hid the gauge: hidden from the game until let go
+    bool capture_was_ = false;     // last reading captured the shift buttons
 };
 
 // Hide shift-up and shift-down from a stale or concurrent answer while seated.

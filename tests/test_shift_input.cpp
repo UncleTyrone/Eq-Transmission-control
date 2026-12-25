@@ -11,10 +11,11 @@ namespace {
 
 constexpr ShiftKeys kKeys{kB, kX, kLB};
 constexpr ShiftKeys kXbox{kY, kX, kRB, kDown, kB};
-constexpr ShiftContext kManual{true, true, true};
-constexpr ShiftContext kAuto{true, true, false};
+constexpr ShiftContext kManual{true, true, true, false, true};
+constexpr ShiftContext kAuto{true, true, false, false, true};
 constexpr ShiftContext kOnFoot{false, false, true};
-constexpr ShiftContext kSeatedLost{false, true, true};  // seated, gearbox/probe not driving
+constexpr ShiftContext kSeatedLost{false, true, true, false, true};  // seated, gearbox/probe not driving
+constexpr ShiftContext kManualLocked{true, true, true};  // seated, exit lock not on yet
 
 struct Out {
     std::uint32_t buttons;
@@ -30,33 +31,42 @@ Out step(ShiftInput& s, std::uint32_t buttons, std::uint64_t ms, const ShiftCont
 
 }  // namespace
 
-TEST_CASE("taps shift and holds stay hidden until release") {
+TEST_CASE("taps shift and holds pass through") {
     ShiftInput s(kKeys);
     // A tap of B while driving in manual: hidden from the game, one shift up.
     CHECK(step(s, kB | kA, 0, kManual) == Out{kA, 0, false});
     CHECK(step(s, kA, 100, kManual) == Out{kA, 1, false});
-    // A slower tap (past the switch window, inside the old tap time): still a shift, down.
+    // A slower tap (past the switch window, inside the tap time): still a shift, down.
     CHECK(step(s, kX, 200, kManual) == Out{0, 0, false});
     CHECK(step(s, kX, 380, kManual) == Out{0, 0, false});
     CHECK(step(s, 0, 420, kManual) == Out{0, -1, false});
-    // Held past the old tap time: still hidden, shift on release, never given to the game.
+    // Held past the tap time: the game gets X, no shift.
     CHECK(step(s, kX, 500, kManual) == Out{0, 0, false});
     CHECK(step(s, kX, 700, kManual) == Out{0, 0, false});
-    CHECK(step(s, kX, 800, kManual) == Out{0, 0, false});
-    CHECK(step(s, 0, 900, kManual) == Out{0, -1, false});
+    CHECK(step(s, kX, 800, kManual) == Out{kX, 0, false});
+    CHECK(step(s, 0, 900, kManual) == Out{0, 0, false});
     // On foot: untouched, at once.
     CHECK(step(s, kB, 1000, kOnFoot) == Out{kB, 0, false});
     CHECK(step(s, 0, 1050, kOnFoot) == Out{0, 0, false});
 }
 
-TEST_CASE("automatic keeps the shift buttons hidden while seated") {
+TEST_CASE("until exit is locked, a hold stays hidden and still shifts") {
     ShiftInput s(kKeys);
+    CHECK(step(s, kX, 0, kManualLocked) == Out{0, 0, false});
+    CHECK(step(s, kX, 400, kManualLocked) == Out{0, 0, false});
+    CHECK(step(s, 0, 420, kManualLocked) == Out{0, -1, false});
+}
+
+TEST_CASE("automatic gives the buttons back") {
+    ShiftInput s(kKeys);
+    // Held: the game gets it after the switch window.
     CHECK(step(s, kB, 0, kAuto) == Out{0, 0, false});
-    CHECK(step(s, kB, 200, kAuto) == Out{0, 0, false});
+    CHECK(step(s, kB, 200, kAuto) == Out{kB, 0, false});
     CHECK(step(s, 0, 300, kAuto) == Out{0, 0, false});
+    // A quick tap: given to the game right after, briefly.
     CHECK(step(s, kX, 400, kAuto) == Out{0, 0, false});
-    CHECK(step(s, 0, 450, kAuto) == Out{0, 0, false});
-    CHECK(step(s, 0, 480, kAuto) == Out{0, 0, false});
+    CHECK(step(s, 0, 450, kAuto) == Out{kX, 0, false});
+    CHECK(step(s, 0, 480, kAuto) == Out{kX, 0, false});
     CHECK(step(s, 0, 520, kAuto) == Out{0, 0, false});
 }
 
@@ -68,10 +78,10 @@ TEST_CASE("both shift buttons together switch once and are hidden") {
     CHECK(step(s, both, 400, kAuto) == Out{0, 0, false});
     CHECK(step(s, kX, 450, kManual) == Out{0, 0, false});
     CHECK(step(s, 0, 500, kManual) == Out{0, 0, false});
-    // Too far apart: not the switch (B stays hidden in automatic, X is decided on its own).
+    // Too far apart: not the switch (B passes in automatic, X is decided on its own).
     CHECK(step(s, kB, 600, kAuto) == Out{0, 0, false});
-    CHECK(step(s, kB, 800, kAuto) == Out{0, 0, false});
-    CHECK(step(s, both, 900, kAuto) == Out{0, 0, false});
+    CHECK(step(s, kB, 800, kAuto) == Out{kB, 0, false});
+    CHECK(step(s, both, 900, kAuto) == Out{kB, 0, false});
     // L3 + R3 are the game's (its special ability): never touched.
     ShiftInput fresh(kKeys);
     const auto sticks = kLS | kRS;
@@ -126,15 +136,15 @@ TEST_CASE("seated but driving false: Y and X stay hidden and a tap still shifts"
     CHECK(step(s, 0, 180, kSeatedLost) == Out{0, -1, false});
 }
 
-TEST_CASE("a hold on Y while seated in manual never reaches the game") {
+TEST_CASE("a hold on Y while seated in manual reaches the game and does not shift") {
     ShiftInput s(kXbox);
     CHECK(step(s, kY, 0, kManual) == Out{0, 0, false});
     CHECK(step(s, kY, 100, kManual) == Out{0, 0, false});
-    CHECK(step(s, kY, 250, kManual) == Out{0, 0, false});
-    CHECK(step(s, kY, 400, kManual) == Out{0, 0, false});
-    CHECK(step(s, kY, 800, kManual) == Out{0, 0, false});
-    // Release: the game still does not see Y, and the hold shifts once.
-    CHECK(step(s, 0, 820, kManual) == Out{0, 1, false});
+    CHECK(step(s, kY, 250, kManual) == Out{0, 0, false});  // tap window ends; the hold passes on the next reading
+    CHECK(step(s, kY, 400, kManual) == Out{kY, 0, false});
+    CHECK(step(s, kY, 800, kManual) == Out{kY, 0, false});
+    // Release: the hold was the game's, so it does not also shift.
+    CHECK(step(s, 0, 820, kManual) == Out{0, 0, false});
 }
 
 TEST_CASE("Xbox Y+X together toggle manual and do not shift") {
@@ -169,10 +179,10 @@ TEST_CASE("while hands-off is held, every button is the game's at once") {
     CHECK(o.buttons == (kDown | kLB));
 }
 
-TEST_CASE("a button still held when hands-off is let go stays the game's") {
+TEST_CASE("a button still held when hands-off is let go is hidden again, and does not shift") {
     ShiftInput s({kB, kX, kLB, kDown});
     CHECK(step(s, kDown | kX, 0, kManual) == Out{kDown | kX, 0, false});
-    CHECK(step(s, kX, 20, kManual) == Out{kX, 0, false});
+    CHECK(step(s, kX, 20, kManual) == Out{0, 0, false});
     CHECK(step(s, 0, 60, kManual) == Out{0, 0, false});  // no shift on release
     // The next tap shifts as usual.
     CHECK(step(s, kX, 100, kManual) == Out{0, 0, false});
@@ -248,7 +258,7 @@ TEST_CASE("the gauge press stays hidden when hands-off is let go first, and neve
 TEST_CASE("B already held when hands-off is pressed is the game's") {
     ShiftInput s(kGaugeKeys);
     s.update(kB, 0, kInCarGauge);
-    s.update(kB, 300, kInCarGauge);  // a hold: still the plugin's until release, then a shift
+    s.update(kB, 300, kInCarGauge);  // a hold: exit is not locked in this context, so it stays hidden
     s.update(0, 310, kInCarGauge);
     s.update(kB, 320, kInCarGauge);
     s.update(kDown | kB, 330, kInCarGauge);

@@ -10,15 +10,25 @@ ShiftOutput ShiftInput::update(std::uint32_t buttons, std::uint64_t now, const S
     const std::array<std::uint32_t, 2> masks = {keys_.up, keys_.down};
 
     const bool hands_off = keys_.hands_off != 0 && (buttons & keys_.hands_off) != 0;
-    // Seated is enough: a probe miss or a lost gearbox must not give Y/X back,
-    // because Y is Exit Vehicle on the Xbox land layout.
+    // Seated is enough: a probe miss or a lost gearbox must not give a tap back.
     const bool capture = ctx.in_car && !hands_off;
 
     if (!capture) {
         for (std::size_t i = 0; i < 2; ++i) {
             state_[i] = {(buttons & masks[i]) ? Key::Passed : Key::Up, 0, 0};
         }
+        capture_was_ = false;
     } else {
+        // Taking the buttons back (sat down, or hands-off let go): a button
+        // already held stays hidden until release, and does not shift.
+        if (!capture_was_) {
+            for (std::size_t i = 0; i < 2; ++i) {
+                const bool down = (buttons & masks[i]) != 0;
+                if (down && state_[i].key == Key::Passed) state_[i] = {Key::HeldOver, now, 0};
+                else if (!down) state_[i] = {Key::Up, 0, 0};
+            }
+        }
+        capture_was_ = true;
         // Newly pressed: deciding.
         for (std::size_t i = 0; i < 2; ++i) {
             if ((buttons & masks[i]) && state_[i].key == Key::Up) state_[i] = {Key::Deciding, now, state_[i].pulse_until};
@@ -35,18 +45,29 @@ ShiftOutput ShiftInput::update(std::uint32_t buttons, std::uint64_t now, const S
             const std::int32_t dir = i == 0 ? 1 : -1;
             const bool down = (buttons & masks[i]) != 0;
             auto& s = state_[i];
-            if (down) {
+            if (s.key == Key::HeldOver) {
+                if (!down) s.key = Key::Up;
+            } else if (down) {
+                if (s.key == Key::Passed && !ctx.holds_pass) s.key = Key::Shift;
                 if (s.key == Key::Deciding && now - s.since >= kTogetherMs) {
-                    s.key = Key::Shift;
+                    s.key = ctx.manual || !ctx.holds_pass ? Key::Shift : Key::Passed;
+                } else if (s.key == Key::Shift && ctx.holds_pass && now - s.since >= kTapMs) {
+                    s.key = Key::Passed;
                 }
-                // A hold stays Shift: never Passed while seated.
             } else {
-                if (s.key == Key::Deciding || s.key == Key::Shift) {
+                if (s.key == Key::Deciding) {
+                    if (ctx.manual) out.shift += dir;
+                    else if (ctx.holds_pass) s.pulse_until = now + kPulseMs;
+                } else if (s.key == Key::Shift) {
                     if (ctx.manual) out.shift += dir;
                 }
                 s.key = Key::Up;
             }
             if (down && s.key != Key::Passed) out.buttons &= ~masks[i];
+            if (s.pulse_until != 0) {
+                if (ctx.holds_pass && now < s.pulse_until) out.buttons |= masks[i];
+                else s.pulse_until = 0;
+            }
         }
     }
 

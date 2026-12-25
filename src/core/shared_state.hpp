@@ -88,9 +88,10 @@ struct SharedState {
     std::atomic<bool> clutch{false};       // the clutch button is held (manual, in a car)
     AtomicFloat rt;                        // right trigger 0..1, for finding the player's car
 
-    // Input thread → HUD (overlay thread).
+    // Input thread → script tick and HUD.
     std::atomic<bool> gauge_on{true};       // the player hasn't hidden the gauge
     std::atomic<bool> gauge_prompt{false};  // hands-off is held in a car: show the gauge button's prompt
+    std::atomic<bool> hands_off{false};     // the hands-off button is held: exit stays available
 
     // HUD → input thread.
     std::atomic<bool> gauge_ready{false};  // a gauge is registered, so the gauge button has a job
@@ -108,6 +109,7 @@ struct SharedState {
     std::atomic<std::int8_t> in_vehicle{static_cast<std::int8_t>(InVehicle::Unknown)};
     AtomicFloat road_speed;  // the player's speed in m/s (GET_ENTITY_SPEED), 0 when unknown
     std::atomic<bool> screen_hidden{false};  // a loading screen is up or the screen is faded out
+    std::atomic<bool> exit_locked{false};    // vehicle exit is disabled this seat: holds may reach the game
 
     // Event counters for the log (the script tick logs what changed).
     std::atomic<std::uint32_t> toggles{0};

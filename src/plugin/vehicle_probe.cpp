@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "core/config.hpp"
 #include "core/game_facts.hpp"
 #include "core/shared_state.hpp"
 #include "plugin/host_log.hpp"
@@ -69,6 +70,40 @@ bool screen_hidden() {
     return (l && loading) || (f && faded);
 }
 
+// Disable one control for this frame. False when the call failed.
+bool disable_control(std::uint32_t control) {
+    vise_native_ctx_v1 c{};
+    c.arg_count = 3;
+    c.args[0] = 0;  // pad
+    c.args[1] = control;
+    c.args[2] = 0;  // named control only
+    return call(native::kDisableControlAction, c);
+}
+
+// While the pad shifts, Y is also Exit Vehicle. Lock only that action, so a
+// hold can still answer an in-car prompt. Hands-off leaves exit alone: DOWN
+// then Y is the deliberate way out. The lock lasts one frame.
+void lock_vehicle_exit(bool seated) {
+    const bool want = config().enabled && config().input == InputMode::Gamepad && seated &&
+                      !shared().hands_off.load(std::memory_order_relaxed);
+    if (!want) {
+        shared().exit_locked.store(false, std::memory_order_relaxed);
+        return;
+    }
+    const bool locked = disable_control(native::kInputVehExit);
+    disable_control(native::kInputVehPassengerExit);
+    shared().exit_locked.store(locked, std::memory_order_relaxed);
+    static bool said_ok = false;
+    static bool said_fail = false;
+    if (locked && !said_ok) {
+        said_ok = true;
+        MT_INFO("vehicle exit locked while seated; a Y or X hold still reaches the game");
+    } else if (!locked && !said_fail) {
+        said_fail = true;
+        MT_WARN("vehicle exit lock failed; Y and X holds stay hidden so a hold cannot leave the car");
+    }
+}
+
 InVehicle probe() {
     vise_native_ctx_v1 c{};
     if (!call(native::kPlayerPedId, c) || c.return_count < 2) return InVehicle::Unknown;
@@ -102,6 +137,8 @@ void VISE_CALL tick(void* /*user*/, double /*dt*/) {
     if (raw == InVehicle::Yes) g_last_yes_ms = now_ms_tick;
     const InVehicle now = sticky_vehicle(raw, g_last_yes_ms, now_ms_tick);
     shared().in_vehicle.store(static_cast<std::int8_t>(now), std::memory_order_relaxed);
+    const bool driving = shared().driving(now_ms_tick);
+    lock_vehicle_exit(is_in_car(now, driving));
     if (now != g_last) {
         if (config().log)
             MT_INFO("in a vehicle: %s", now == InVehicle::Yes ? "yes" : now == InVehicle::No ? "no" : "unknown");
@@ -138,6 +175,7 @@ void vehicle_probe_shutdown(const vise_host_api_v1* host) {
     g_host = nullptr;
     shared().in_vehicle.store(static_cast<std::int8_t>(InVehicle::Unknown), std::memory_order_relaxed);
     shared().screen_hidden.store(false, std::memory_order_relaxed);
+    shared().exit_locked.store(false, std::memory_order_relaxed);
 }
 
 }  // namespace mt::plugin

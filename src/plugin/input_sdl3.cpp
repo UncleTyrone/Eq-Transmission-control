@@ -83,8 +83,10 @@ bool button_detour(void* gamepad, int sdl_button) {
     if (!g_busy.test_and_set(std::memory_order_acquire)) {
         SharedState& s = shared();
         const bool driving = s.driving(now);
+        s.hands_off.store(hands_off_held(raw), std::memory_order_relaxed);
         const ShiftContext ctx{driving, is_in_car(s.vehicle(), driving), s.manual.load(std::memory_order_relaxed),
-                               s.gauge_ready.load(std::memory_order_relaxed)};
+                               s.gauge_ready.load(std::memory_order_relaxed),
+                               s.exit_locked.load(std::memory_order_relaxed)};
         const ShiftOutput o = g_shift.update(raw, now, ctx);
         if (o.toggled) s.toggle();
         if (o.gauge_toggled) s.gauge_on.store(!s.gauge_on.load(std::memory_order_relaxed), std::memory_order_relaxed);

@@ -56,6 +56,12 @@ inline constexpr std::uint64_t kGetIsLoadingScreenActive = 0x6F9A64F38E2B40A7ull
 // shares), heading (rad), r, g, b, a (0..255 ints), u1, v1, u2, v2 -> nothing (VISE's UI kit).
 inline constexpr std::uint64_t kDrawScriptSpriteWithUv = 0x9F47B86CD5A28148ull;
 inline constexpr std::uint64_t kGetFrameCount = 0x030EFF3E882056A7ull;  // MISC::GET_FRAME_COUNT () -> int
+// PAD::DISABLE_CONTROL_ACTION (i32 pad, u32 control, b) -> nothing. The bool is
+// the game's extra step; false still disables the named control for this frame
+// (VISE's UI kit). Control hashes are joaat of the INPUT_* name.
+inline constexpr std::uint64_t kDisableControlAction = 0xF863094301664992ull;
+inline constexpr std::uint32_t kInputVehExit = 0xFEFAB9B4u;            // joaat("INPUT_VEH_EXIT")
+inline constexpr std::uint32_t kInputVehPassengerExit = 0xEBE807FFu;   // joaat("INPUT_VEH_PASSENGER_EXIT")
 }  // namespace native
 
 // ---- Tuning from Manual-6 ----------------------------------------------------
