@@ -123,19 +123,32 @@ struct SharedState {
                           player_seen_ms.load(std::memory_order_relaxed), now_ms);
     }
 
+    // Shift buttons follow the short freshness window even while seated, so a
+    // pause that stops the gearbox gives Y and X back within kPlayerFreshMs.
+    // The gauge keeps the longer seated window.
+    bool driving_for_input(std::uint64_t now_ms) const {
+        const InVehicle in = vehicle();
+        const std::uint64_t seen = player_seen_ms.load(std::memory_order_relaxed);
+        const std::uint64_t player_key = player.load(std::memory_order_relaxed);
+        return in != InVehicle::No && player_key != 0 && now_ms >= seen && now_ms - seen < kPlayerFreshMs;
+    }
+
     // The switch was pressed: flip manual and start from the gear in.
     void toggle() {
         manual.store(!manual.load(std::memory_order_relaxed), std::memory_order_relaxed);
         held.store(-1, std::memory_order_relaxed);
         pending.store(0, std::memory_order_relaxed);
+        restart_in_first.store(false, std::memory_order_relaxed);
         toggles.fetch_add(1, std::memory_order_relaxed);
     }
 
-    // A different gearbox became the player's: start from its gear in.
+    // A different gearbox became the player's: start in first, not the gear
+    // the car was left in or loaded with.
     void new_player(std::uint64_t gearbox) {
         player.store(gearbox, std::memory_order_relaxed);
         held.store(-1, std::memory_order_relaxed);
         pending.store(0, std::memory_order_relaxed);
+        restart_in_first.store(true, std::memory_order_relaxed);
         players_found.fetch_add(1, std::memory_order_relaxed);
     }
 

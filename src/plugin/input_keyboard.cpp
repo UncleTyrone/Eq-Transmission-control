@@ -36,8 +36,8 @@ void VISE_CALL tick(void* /*user*/, double /*dt*/) {
     if (game_has_focus()) down = {held(k.up), held(k.down), held(k.clutch), held(k.toggle), held(k.gauge)};
 
     const std::uint64_t now = now_ms();
-    const bool driving = s.driving(now);
-    const ShiftContext ctx{driving, is_in_car(s.vehicle(), driving), s.manual.load(std::memory_order_relaxed),
+    const bool driving = s.driving_for_input(now);
+    const ShiftContext ctx{driving, is_in_car(s.vehicle(), s.driving(now)), s.manual.load(std::memory_order_relaxed),
                            s.gauge_ready.load(std::memory_order_relaxed)};
     const ShiftOutput o = g_keys.update(down, ctx);
     if (o.toggled) s.toggle();

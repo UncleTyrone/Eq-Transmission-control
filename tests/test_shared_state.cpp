@@ -59,16 +59,18 @@ TEST_CASE("the switch flips manual and forgets the held gear and pending shifts"
     SharedState s;
     s.held = 3;
     s.pending = 2;
+    s.restart_in_first = true;
     s.toggle();
     CHECK(s.manual);
     CHECK(s.held == -1);
     CHECK(s.pending == 0);
+    CHECK_FALSE(s.restart_in_first);
     CHECK(s.toggles == 1u);
     s.toggle();
     CHECK_FALSE(s.manual);
 }
 
-TEST_CASE("a new player car starts from its own gear") {
+TEST_CASE("a new player car starts in first, not the gear it was left in") {
     SharedState s;
     s.held = 4;
     s.pending = -1;
@@ -76,7 +78,18 @@ TEST_CASE("a new player car starts from its own gear") {
     CHECK(s.player == 0x2000u);
     CHECK(s.held == -1);
     CHECK(s.pending == 0);
+    CHECK(s.restart_in_first);
     CHECK(s.players_found == 1u);
+}
+
+TEST_CASE("shift input gives Y and X back soon after the gearbox stops") {
+    SharedState s;
+    s.in_vehicle = static_cast<std::int8_t>(InVehicle::Yes);
+    s.player = 0x1000;
+    s.player_seen_ms = 1000;
+    CHECK(s.driving_for_input(1000 + kPlayerFreshMs - 1));
+    CHECK_FALSE(s.driving_for_input(1000 + kPlayerFreshMs));
+    CHECK(s.driving(1000 + kPlayerFreshMs));  // gauge keeps the longer seated window
 }
 
 TEST_CASE("leaving the car forgets fifth gear so the next entry can start in first") {

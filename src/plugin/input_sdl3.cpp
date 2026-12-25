@@ -39,11 +39,12 @@ ShiftInput g_shift{ShiftKeys{}};
 bool g_pad_shifts = false;  // input = gamepad: the pad shifts and has the clutch
 
 PadSelect g_pads;
-std::atomic<std::uint32_t> g_raw{0};  // watched buttons as SDL reports them
-std::atomic<std::uint32_t> g_out{0};  // watched buttons as the game last got them
+std::atomic<std::uint32_t> g_raw{0};     // watched buttons as SDL reports them
+std::atomic<std::uint32_t> g_out{0};     // watched buttons as the game last got them
+std::atomic<std::uint32_t> g_passed{0};  // Y/X the last filter actually passed
 // Whoever holds this runs ShiftInput; a second reader (VISE's Luau pad reader)
-// arriving at the same moment never waits: it gets a hide-safe answer, never a
-// stale mask that still has Y or X set.
+// arriving at the same moment never waits: it gets the last answer, with Y/X
+// hidden unless that answer already passed them.
 std::atomic_flag g_busy = ATOMIC_FLAG_INIT;
 
 bool seated_now(std::uint64_t now) {
@@ -57,7 +58,8 @@ bool hands_off_held(std::uint32_t buttons) {
 }
 
 bool hide_shifts_now(std::uint64_t now, std::uint32_t buttons) {
-    return g_pad_shifts && seated_now(now) && !hands_off_held(buttons);
+    SharedState& s = shared();
+    return g_pad_shifts && s.driving_for_input(now) && seated_now(now) && !hands_off_held(buttons);
 }
 
 // The runner's SDL thread, ~10,000 calls a second: no locks, no logging.
@@ -82,11 +84,10 @@ bool button_detour(void* gamepad, int sdl_button) {
     std::uint32_t out;
     if (!g_busy.test_and_set(std::memory_order_acquire)) {
         SharedState& s = shared();
-        const bool driving = s.driving(now);
+        const bool driving = s.driving_for_input(now);
         s.hands_off.store(hands_off_held(raw), std::memory_order_relaxed);
-        const ShiftContext ctx{driving, is_in_car(s.vehicle(), driving), s.manual.load(std::memory_order_relaxed),
-                               s.gauge_ready.load(std::memory_order_relaxed),
-                               s.exit_locked.load(std::memory_order_relaxed)};
+        const ShiftContext ctx{driving, is_in_car(s.vehicle(), s.driving(now)), s.manual.load(std::memory_order_relaxed),
+                               s.gauge_ready.load(std::memory_order_relaxed)};
         const ShiftOutput o = g_shift.update(raw, now, ctx);
         if (o.toggled) s.toggle();
         if (o.gauge_toggled) s.gauge_on.store(!s.gauge_on.load(std::memory_order_relaxed), std::memory_order_relaxed);
@@ -95,10 +96,11 @@ bool button_detour(void* gamepad, int sdl_button) {
         if (g_pad_shifts) s.clutch.store(o.clutch, std::memory_order_relaxed);
         out = o.buttons;
         g_out.store(out, std::memory_order_relaxed);
+        g_passed.store(out & (g_shift_up | g_shift_down), std::memory_order_relaxed);
         g_busy.clear(std::memory_order_release);
     } else {
-        out = busy_reader_buttons(g_out.load(std::memory_order_relaxed), g_shift_up, g_shift_down,
-                                  hide_shifts_now(now, raw));
+        out = busy_reader_buttons(g_out.load(std::memory_order_relaxed), g_passed.load(std::memory_order_relaxed),
+                                  g_shift_up, g_shift_down, hide_shifts_now(now, raw));
     }
     return down && (out & bit) != 0;
 }

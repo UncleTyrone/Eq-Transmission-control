@@ -30,10 +30,13 @@ private:
     std::uint64_t owner_active_ms_ = 0;
 };
 
-// A concurrent reader that lost the busy flag: never hand back a stale answer
-// that still has Y or X set while those buttons must stay hidden.
-inline std::uint32_t busy_reader_buttons(std::uint32_t last_out, std::uint32_t up, std::uint32_t down, bool hide_shifts) {
-    return hide_shifts ? (last_out & ~(up | down)) : last_out;
+// A concurrent reader that lost the busy flag. While shifts are captured, hide
+// Y/X unless the last completed filter already passed that button (a hold).
+inline std::uint32_t busy_reader_buttons(std::uint32_t last_out, std::uint32_t passed, std::uint32_t up,
+                                         std::uint32_t down, bool hide_shifts) {
+    if (!hide_shifts) return last_out;
+    const std::uint32_t shifts = up | down;
+    return (last_out & ~shifts) | (passed & shifts);
 }
 
 // The pad the player is not using: while seated, Y and X still must not reach

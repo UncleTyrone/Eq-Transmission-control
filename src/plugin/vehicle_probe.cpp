@@ -100,7 +100,7 @@ void lock_vehicle_exit(bool seated) {
         MT_INFO("vehicle exit locked while seated; a Y or X hold still reaches the game");
     } else if (!locked && !said_fail) {
         said_fail = true;
-        MT_WARN("vehicle exit lock failed; Y and X holds stay hidden so a hold cannot leave the car");
+        MT_WARN("vehicle exit lock failed; DOWN then Y is still the deliberate way out");
     }
 }
 

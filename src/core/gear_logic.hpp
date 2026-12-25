@@ -52,8 +52,8 @@ struct GearChoice {
     bool operator==(const GearChoice&) const = default;
 };
 
-// After leaving a car, the next manual hold starts in first: reverse only
-// works there, and a parked car must not keep the gear it was left in.
+// Getting in starts in first: reverse only works there, and a parked or
+// loaded car must not keep the gear it was left in.
 inline std::int32_t held_on_reentry(std::int32_t held, std::int32_t first, bool restart_in_first) {
     return restart_in_first ? first : held;
 }

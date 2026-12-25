@@ -38,7 +38,7 @@ With `input = gamepad` they are on the controller instead:
 | **Y + X together** | Switch manual ⇄ automatic |
 | **Y (tap)** / **X (tap)** | Shift up / down (manual) |
 | **RB (hold)** | Clutch (manual) |
-| **Y (hold)** / **X (hold)** | After a short tap, the game gets the button so in-car prompts work. Exit stays locked |
+| **Y (hold)** / **X (hold)** | After a short tap, the game gets the button so in-car prompts work. In a pause menu, Y and X pass at once. Exit stays locked |
 | **Hold DPAD DOWN** | Every button is the game's again (the game's map and camera view) |
 | **Hold DPAD DOWN, press Y** | Exit the vehicle |
 | **Hold DPAD DOWN, press B** | Hide or show the gauge; a "CAR GAUGE" row shows in that view |

@@ -1,18 +1,19 @@
 // Pad readings → shift events, and the buttons the game may still see.
 // Ported from Manual-6's mod.rs (step, filter_pad) by jackonick, GPL-3.0-or-later.
 //
-// While the player sits in a car: a tap of a shift button shifts (manual) or is
-// given to the game a moment later (automatic); a hold gives the game its
-// button so in-car prompts can be held. Both shift buttons pressed together
-// switch manual/auto and stay hidden. Exit stays locked by the plugin while
-// seated (Y is Exit Vehicle); to exit, hold the hands-off button (DPAD DOWN)
-// and then press Y. Until that exit lock is on, a hold stays hidden so Y
-// cannot leave the car. The clutch button belongs to the clutch in manual
-// while in a car. On foot, and
+// While the player drives: a tap of a shift button shifts (manual) or is given
+// to the game a moment later (automatic); a hold gives the game its button so
+// in-car prompts can be held. Both shift buttons pressed together switch
+// manual/auto and stay hidden. Exit stays locked by the plugin while seated
+// (Y is Exit Vehicle); to exit, hold the hands-off button (DPAD DOWN) and then
+// press Y. A tap shorter than the hold window never reaches the game, so rapid
+// taps cannot exit. When the gearbox stops (pause menu, prompts that halt
+// driving), Y and X pass through at once. The clutch button belongs to the
+// clutch in manual while in a car. On foot, and
 // while the hands-off button is held (the game's hold-DPAD-DOWN map and camera
 // view, where X and B have jobs of their own), everything passes untouched; a
-// button still held when hands-off is let go is hidden again until released,
-// and does not shift.
+// button still held when driving takes the buttons back is hidden until
+// released, and does not shift.
 // The exception there: in a car, once hands-off has been held long enough for
 // the game's view to open (its blur, kViewOpenMs), the gauge button's prompt
 // shows and pressing that button shows/hides the gauge; the game doesn't get
@@ -48,7 +49,6 @@ struct ShiftContext {
     bool in_car = false;   // the player sits in a vehicle (the game's word if known, else `driving`)
     bool manual = false;   // manual mode on, before this reading's switch is applied
     bool gauge = false;    // there is a gauge to show/hide
-    bool holds_pass = false;  // exit is locked this frame: a hold may reach the game
 };
 
 struct ShiftOutput {

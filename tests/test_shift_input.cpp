@@ -11,11 +11,10 @@ namespace {
 
 constexpr ShiftKeys kKeys{kB, kX, kLB};
 constexpr ShiftKeys kXbox{kY, kX, kRB, kDown, kB};
-constexpr ShiftContext kManual{true, true, true, false, true};
-constexpr ShiftContext kAuto{true, true, false, false, true};
+constexpr ShiftContext kManual{true, true, true};
+constexpr ShiftContext kAuto{true, true, false};
 constexpr ShiftContext kOnFoot{false, false, true};
-constexpr ShiftContext kSeatedLost{false, true, true, false, true};  // seated, gearbox/probe not driving
-constexpr ShiftContext kManualLocked{true, true, true};  // seated, exit lock not on yet
+constexpr ShiftContext kPaused{false, true, true};  // seated, gearbox stopped (pause / menu)
 
 struct Out {
     std::uint32_t buttons;
@@ -50,11 +49,12 @@ TEST_CASE("taps shift and holds pass through") {
     CHECK(step(s, 0, 1050, kOnFoot) == Out{0, 0, false});
 }
 
-TEST_CASE("until exit is locked, a hold stays hidden and still shifts") {
-    ShiftInput s(kKeys);
-    CHECK(step(s, kX, 0, kManualLocked) == Out{0, 0, false});
-    CHECK(step(s, kX, 400, kManualLocked) == Out{0, 0, false});
-    CHECK(step(s, 0, 420, kManualLocked) == Out{0, -1, false});
+TEST_CASE("pause or a stopped gearbox passes Y and X at once, and does not shift") {
+    ShiftInput s(kXbox);
+    CHECK(step(s, kY, 0, kPaused) == Out{kY, 0, false});
+    CHECK(step(s, 0, 40, kPaused) == Out{0, 0, false});
+    CHECK(step(s, kX, 80, kPaused) == Out{kX, 0, false});
+    CHECK(step(s, 0, 120, kPaused) == Out{0, 0, false});
 }
 
 TEST_CASE("automatic gives the buttons back") {
@@ -128,12 +128,14 @@ TEST_CASE("other shift buttons work the same") {
     CHECK(step(s, kB, 200, kManual) == Out{kB, 0, false});  // B is just B now
 }
 
-TEST_CASE("seated but driving false: Y and X stay hidden and a tap still shifts") {
+TEST_CASE("rapid taps stay hidden and each one shifts once") {
     ShiftInput s(kXbox);
-    CHECK(step(s, kY, 0, kSeatedLost) == Out{0, 0, false});
-    CHECK(step(s, 0, 80, kSeatedLost) == Out{0, 1, false});
-    CHECK(step(s, kX, 120, kSeatedLost) == Out{0, 0, false});
-    CHECK(step(s, 0, 180, kSeatedLost) == Out{0, -1, false});
+    CHECK(step(s, kY, 0, kManual) == Out{0, 0, false});
+    CHECK(step(s, 0, 40, kManual) == Out{0, 1, false});
+    CHECK(step(s, kY, 50, kManual) == Out{0, 0, false});
+    CHECK(step(s, 0, 90, kManual) == Out{0, 1, false});
+    CHECK(step(s, kY, 100, kManual) == Out{0, 0, false});
+    CHECK(step(s, 0, 140, kManual) == Out{0, 1, false});
 }
 
 TEST_CASE("a hold on Y while seated in manual reaches the game and does not shift") {
@@ -258,7 +260,7 @@ TEST_CASE("the gauge press stays hidden when hands-off is let go first, and neve
 TEST_CASE("B already held when hands-off is pressed is the game's") {
     ShiftInput s(kGaugeKeys);
     s.update(kB, 0, kInCarGauge);
-    s.update(kB, 300, kInCarGauge);  // a hold: exit is not locked in this context, so it stays hidden
+    s.update(kB, 300, kInCarGauge);  // a hold: the game gets B after the tap window
     s.update(0, 310, kInCarGauge);
     s.update(kB, 320, kInCarGauge);
     s.update(kDown | kB, 330, kInCarGauge);
@@ -298,9 +300,10 @@ TEST_CASE("input = keyboard: the view shows the prompt, and every pad button sta
     CHECK_FALSE(s.update(kDown, 5000 + kOpen, ShiftContext{true, false, true, true}).gauge_prompt);  // on foot
 }
 
-TEST_CASE("busy-reader path never returns a stale answer that still has Y set") {
+TEST_CASE("busy-reader path keeps a hold that already passed, and hides a tap") {
     const std::uint32_t stale = kY | kA;
-    CHECK(busy_reader_buttons(stale, kY, kX, true) == kA);
+    CHECK(busy_reader_buttons(stale, 0, kY, kX, true) == kA);
+    CHECK(busy_reader_buttons(stale, kY, kY, kX, true) == stale);
     CHECK(hide_shift_buttons(stale, kY, kX, true) == kA);
-    CHECK(busy_reader_buttons(stale, kY, kX, false) == stale);
+    CHECK(busy_reader_buttons(stale, 0, kY, kX, false) == stale);
 }

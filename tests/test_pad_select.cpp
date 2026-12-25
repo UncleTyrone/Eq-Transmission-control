@@ -49,8 +49,9 @@ TEST_CASE("the other pad's Y is hidden while seated so it cannot exit the car") 
     CHECK_FALSE(hide_other_pad_shift(true, true, kY, kY, kX));
 }
 
-TEST_CASE("busy reader hides Y even when the last answer still had it") {
-    CHECK(busy_reader_buttons(kY | kRB, kY, kX, true) == kRB);
-    CHECK(busy_reader_buttons(kX, kY, kX, true) == 0u);
-    CHECK(busy_reader_buttons(kY, kY, kX, false) == kY);
+TEST_CASE("busy reader hides a tap and keeps a hold that already passed") {
+    CHECK(busy_reader_buttons(kY | kRB, 0, kY, kX, true) == kRB);
+    CHECK(busy_reader_buttons(kX, 0, kY, kX, true) == 0u);
+    CHECK(busy_reader_buttons(kY | kRB, kY, kY, kX, true) == (kY | kRB));
+    CHECK(busy_reader_buttons(kY, 0, kY, kX, false) == kY);
 }
