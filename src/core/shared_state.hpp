@@ -142,8 +142,8 @@ struct SharedState {
         toggles.fetch_add(1, std::memory_order_relaxed);
     }
 
-    // A different gearbox became the player's: start in first, not the gear
-    // the car was left in or loaded with.
+    // A different gearbox became the player's. Parked, the next hold starts
+    // in first; a moving car keeps the gear it is already in.
     void new_player(std::uint64_t gearbox) {
         player.store(gearbox, std::memory_order_relaxed);
         held.store(-1, std::memory_order_relaxed);

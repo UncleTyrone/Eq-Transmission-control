@@ -150,6 +150,10 @@ TEST_CASE("getting back in starts in first, not the gear the car was left in") {
     CHECK(decide(parked, held_on_reentry(-1, parked.first, true), 0, kLimit, free) == GearChoice{1, 0});
     CHECK(limits_for(parked, 1) == GearLimits{1, 0});  // reverse reachable in first
     CHECK(held_on_reentry(5, parked.first, false) == 5);
+    CHECK(restart_hold_in_first(true, 0.0f));
+    CHECK(restart_hold_in_first(true, kRestartFirstMaxSpeed));
+    CHECK_FALSE(restart_hold_in_first(true, 30.0f));  // already driving: keep the gear
+    CHECK_FALSE(restart_hold_in_first(false, 0.0f));
 }
 
 TEST_CASE("the driver's gear: R, N, then 1..") {

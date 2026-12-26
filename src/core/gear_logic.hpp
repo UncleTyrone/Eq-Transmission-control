@@ -53,7 +53,14 @@ struct GearChoice {
 };
 
 // Getting in starts in first: reverse only works there, and a parked or
-// loaded car must not keep the gear it was left in.
+// loaded car must not keep the gear it was left in. A moving car keeps its
+// gear: player detection can hop to another gearbox without a real exit.
+inline constexpr float kRestartFirstMaxSpeed = 2.0f;  // m/s; above this the car is already driving
+
+inline bool restart_hold_in_first(bool restart_in_first, float road_speed_mps) {
+    return restart_in_first && !(road_speed_mps > kRestartFirstMaxSpeed);
+}
+
 inline std::int32_t held_on_reentry(std::int32_t held, std::int32_t first, bool restart_in_first) {
     return restart_in_first ? first : held;
 }
